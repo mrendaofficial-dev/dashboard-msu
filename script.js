@@ -155,7 +155,7 @@ const { useState, useEffect, useMemo, useRef } = React;
       const [dataSourceMode, setDataSourceMode] = useState('dynamic'); 
       const [isLoading, setIsLoading] = useState(false);
       const [lastUpdated, setLastUpdated] = useState(new Date().toLocaleTimeString('id-ID'));
-      const [data, setData] = useState({ PPI: [], ANGGARAN_PPI: [], ANGGARAN_PPI_SUMMARY: [], PKU: [], ANGGARAN_PKU: [], SURVEY_SDO: [], LPJ: [], AGENDA_PELATIHAN: [], SEWA_OWNERSHIP: [], SEWA_MOTOR_POSITION: [], SEWA_MOTOR_RENT: [], SEWA_OFFICE_RENT: [], SEWA_RENT_PRICE: [], SEWA_AVG_RENT: [], SEWA_HP_RENT: [], SEWA_HP_POSITION: [], SEWA_LAPTOP_RENT: [], SEWA_LAPTOP_POSITION: [] });
+      const [data, setData] = useState({ PPI: [], ANGGARAN_PPI: [], ANGGARAN_PPI_SUMMARY: [], PKU: [], PKU_TARGET: [], ANGGARAN_PKU: [], SURVEY_SDO: [], LPJ: [], AGENDA_PELATIHAN: [], SEWA_OWNERSHIP: [], SEWA_MOTOR_POSITION: [], SEWA_MOTOR_RENT: [], SEWA_OFFICE_RENT: [], SEWA_RENT_PRICE: [], SEWA_AVG_RENT: [], SEWA_HP_RENT: [], SEWA_HP_POSITION: [], SEWA_LAPTOP_RENT: [], SEWA_LAPTOP_POSITION: [] });
       const [apiKey, setApiKey] = useState('');
       const [aiResponse, setAiResponse] = useState('');
       const [isAiLoading, setIsAiLoading] = useState(false);
@@ -238,6 +238,7 @@ const { useState, useEffect, useMemo, useRef } = React;
           ANGGARAN_PPI: fetchSheet('ANGGARAN PPI', 'A1:M4'),
           ANGGARAN_PPI_SUMMARY: fetchSheet('ANGGARAN PPI', 'A7:C8'),
           PKU: fetchSheet('PKU', 'A1:M12'),
+          PKU_TARGET: fetchSheet('PKU', 'A23:D34'),
           AGENDA_PELATIHAN: fetchSheet('PKU', 'A16:B'),
           ANGGARAN_PKU: fetchSheet('ANGGARAN PKU'),
           SURVEY_SDO: fetchSheet('SDO', 'A1:M14').catch(() => fetchSheet('SURVEY SDO', 'A1:M14')),
@@ -956,6 +957,91 @@ Provide strategic observations and actionable budget/operational recommendations
                 <p className="text-xs text-slate-500 mt-0.5">Estimasi Performa Per Bulan</p>
               </div>
             </div>
+
+            {(() => {
+              const targetRows = (data.PKU_TARGET || []).filter(row =>
+                getColVal(row, ['jenis_pelatihan', 'jenis pelatihan'])
+              );
+              const totalTarget = targetRows.reduce((sum, row) => sum + getColNum(row, ['target']), 0);
+              const totalPencapaian = targetRows.reduce((sum, row) => sum + getColNum(row, ['pencapaian']), 0);
+              const persenKeseluruhan = totalTarget > 0 ? (totalPencapaian / totalTarget) * 100 : 0;
+
+              return (
+                <div className="glass-card p-6 rounded-2xl border-l-4 border-indigo-500">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5">
+                    <div>
+                      <h3 className="text-base font-bold text-slate-800">🎯 Target dan Pencapaian Pelatihan PKU</h3>
+                      <p className="text-xs text-slate-500 mt-1">Sumber: Sheet PKU • Range A23:D34</p>
+                    </div>
+                    {targetRows.length > 0 && (
+                      <span className={`text-xs font-bold px-3 py-1 rounded-full ${persenKeseluruhan >= 100 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                        {persenKeseluruhan >= 100 ? 'Target keseluruhan tercapai' : 'Target keseluruhan belum tercapai'}
+                      </span>
+                    )}
+                  </div>
+
+                  {targetRows.length > 0 ? (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                        <div className="bg-indigo-50 p-4 rounded-xl border border-indigo-100">
+                          <p className="text-xs font-bold text-indigo-600 uppercase tracking-wide">Total Target</p>
+                          <p className="text-2xl font-extrabold text-indigo-900 mt-1">{formatNum(totalTarget)}</p>
+                          <p className="text-xs text-indigo-600 mt-1">Akumulasi seluruh jenis pelatihan</p>
+                        </div>
+                        <div className="bg-emerald-50 p-4 rounded-xl border border-emerald-100">
+                          <p className="text-xs font-bold text-emerald-600 uppercase tracking-wide">Total Pencapaian</p>
+                          <p className="text-2xl font-extrabold text-emerald-900 mt-1">{formatNum(totalPencapaian)}</p>
+                          <p className="text-xs text-emerald-600 mt-1">Realisasi seluruh jenis pelatihan</p>
+                        </div>
+                        <div className="bg-teal-50 p-4 rounded-xl border border-teal-100">
+                          <p className="text-xs font-bold text-teal-600 uppercase tracking-wide">Persentase Pencapaian</p>
+                          <p className="text-2xl font-extrabold text-teal-900 mt-1">{formatNum(Math.round(persenKeseluruhan))}%</p>
+                          <p className="text-xs text-teal-600 mt-1">Dihitung dari total pencapaian ÷ total target</p>
+                        </div>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm text-left text-slate-600">
+                          <thead className="text-xs uppercase bg-slate-50 text-slate-500 border-b">
+                            <tr>
+                              <th className="py-3 px-4">Jenis Pelatihan</th>
+                              <th className="py-3 px-4 text-right">Target</th>
+                              <th className="py-3 px-4 text-right">Pencapaian</th>
+                              <th className="py-3 px-4">Progress Pencapaian</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y">
+                            {targetRows.map((row, idx) => {
+                              const target = getColNum(row, ['target']);
+                              const pencapaian = getColNum(row, ['pencapaian']);
+                              const persen = target > 0 ? (pencapaian / target) * 100 : 0;
+                              const tercapai = persen >= 100;
+                              return (
+                                <tr key={idx} className="hover:bg-slate-50 transition">
+                                  <td className="py-3 px-4 font-semibold text-slate-800">{getColVal(row, ['jenis_pelatihan', 'jenis pelatihan'])}</td>
+                                  <td className="py-3 px-4 text-right tabular-nums">{formatNum(target)}</td>
+                                  <td className={`py-3 px-4 text-right font-bold tabular-nums ${tercapai ? 'text-emerald-600' : 'text-amber-600'}`}>{formatNum(pencapaian)}</td>
+                                  <td className="py-3 px-4 min-w-48">
+                                    <div className="flex items-center gap-3">
+                                      <div className="flex-1 bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                                        <div className={`h-2.5 rounded-full transition-all ${tercapai ? 'bg-emerald-500' : 'bg-amber-500'}`} style={{ width: `${Math.min(persen, 100)}%` }}></div>
+                                      </div>
+                                      <span className={`w-14 text-right font-bold tabular-nums ${tercapai ? 'text-emerald-600' : 'text-amber-600'}`}>{formatNum(Math.round(persen))}%</span>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-sm text-slate-500 bg-slate-50 rounded-xl p-4">Data target belum terbaca. Periksa apakah rentang A23:D34 pada tab PKU sudah dapat diakses.</p>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="glass-card p-6 rounded-2xl">
